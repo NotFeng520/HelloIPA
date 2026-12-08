@@ -5,6 +5,11 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+# 1. 并发控制：同一分支的新提交会自动取消旧的排队任务，避免队列堆积
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: macos-latest
@@ -12,19 +17,27 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # 2. 优化 XcodeGen 安装：直接下载二进制包，比 brew 快得多
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          curl -L https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o xcodegen.zip
+          unzip xcodegen.zip
+          sudo cp xcodegen/bin/xcodegen /usr/local/bin/
+          rm -rf xcodegen.zip xcodegen
 
       - name: Generate Xcode Project
         run: xcodegen generate
 
+      # 3. 优化构建命令：增加 generic destination 和 quiet 参数减少日志输出
       - name: Build Unsigned App
         run: |
           xcodebuild -project HelloIPA.xcodeproj \
             -scheme HelloIPA \
             -configuration Release \
             -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath build \
+            -quiet \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO
