@@ -5,19 +5,22 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
-# 1. 并发控制：同一分支的新提交会自动取消旧的排队任务，避免队列堆积
+# 并发控制：同一分支的新提交会自动取消旧的排队任务，避免队列堆积
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    runs-on: macos-latest
+    # 【核心提速】使用 macOS 13 (Intel芯片) 替代 macos-latest (M1芯片)
+    # 官方提示 arm64 芯片资源极度紧张，Intel 机器几乎不需要排队，整体耗时更短
+    runs-on: macos-13
+    
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # 2. 优化 XcodeGen 安装：直接下载二进制包，比 brew 快得多
+      # 【提速】直接下载 XcodeGen 二进制文件，比 brew install 快几十秒
       - name: Install XcodeGen
         run: |
           curl -L https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o xcodegen.zip
@@ -28,7 +31,7 @@ jobs:
       - name: Generate Xcode Project
         run: xcodegen generate
 
-      # 3. 优化构建命令：增加 generic destination 和 quiet 参数减少日志输出
+      # 【提速】增加 destination 参数和 quiet 参数，减少日志输出并准确定位目标
       - name: Build Unsigned App
         run: |
           xcodebuild -project HelloIPA.xcodeproj \
